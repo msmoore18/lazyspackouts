@@ -2617,10 +2617,14 @@ function cropYearLabel(startYear) {
 }
 
 
-function poolCropYearOf(dateStr) {
-  // Prefer cropYearOf (Oct 15–Oct 14). Null/missing dates (e.g. Block 3) → crop year 2025.
-  if (!dateStr) return 2025;
-  const s = String(dateStr).slice(0, 10);
+function poolCropYearOf(p) {
+  // Crop year of the fruit (Oct 15–Oct 14), not the statement issue date.
+  // Late finals (e.g. lemons settled 11/12/2026 for 2025–26 picks) must stay in the pick year.
+  // Accept a pool row or a date string. Null/missing dates (e.g. Block 3) → crop year 2025.
+  let candidate = p;
+  if (p && typeof p === 'object') candidate = p.PicksFrom || p.PicksTo || p.Date;
+  if (!candidate) return 2025;
+  const s = String(candidate).slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return 2025;
   return cropYearOf(s);
 }
@@ -2630,7 +2634,7 @@ function blockIsFinal(block, yearF) {
   return poolData.some(p => {
     if (normBlock(p.Block) !== b) return false;
     if (!yearF || yearF === 'all') return true;
-    return poolCropYearOf(p.Date) == yearF;
+    return poolCropYearOf(p) == yearF;
   });
 }
 
@@ -3012,7 +3016,7 @@ function poolMatchRows(arr, block, dateStr) {
 function initPoolFilters() {
   const sel = document.getElementById('year-filter-pool');
   if (!sel) return;
-  const years = [...new Set(poolData.map(p => poolCropYearOf(p.Date)))].filter(y => y != null).sort((a,b) => b - a);
+  const years = [...new Set(poolData.map(p => poolCropYearOf(p)))].filter(y => y != null).sort((a,b) => b - a);
   const prev = sel.value;
   sel.innerHTML = '<option value="all">All Years</option>';
   years.forEach(y => {
@@ -3033,7 +3037,7 @@ function renderPoolStatements() {
   const yearF = (yearSel && yearSel.value) ? yearSel.value : 'all';
   let rows = poolData.slice();
   if (yearF && yearF !== 'all') {
-    rows = rows.filter(p => poolCropYearOf(p.Date) == yearF);
+    rows = rows.filter(p => poolCropYearOf(p) == yearF);
   }
   rows.sort((a, b) => {
     const ai = BLOCK_ORDER.indexOf(normBlock(a.Block));
